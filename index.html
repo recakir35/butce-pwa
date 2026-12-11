@@ -255,6 +255,7 @@
           <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
             <button type="button" id="btnNormalNotAc" class="secondary-btn">+ Normal Not</button>
             <button type="button" id="btnBilgiNotlariAc" class="secondary-btn">Bilgi Notları</button>
+            <button type="button" id="btnGorevlerAc" class="secondary-btn">Görevler</button>
             <button type="button" class="close-btn" data-close>Kapat</button>
           </div>
         </div>
@@ -300,6 +301,54 @@
                 </tr>
               </thead>
               <tbody id="bilgiNotlariListe"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Görevler Bölümü -->
+        <div id="gorevlerBolum" style="display:none; margin-top:14px; border:1px solid #cbd5e1; border-radius:8px; padding:12px; background:#f8fafc;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+            <strong>Görevler</strong>
+            <button type="button" id="btnGorevlerKapat" class="close-btn">Kapat</button>
+          </div>
+
+          <form id="gorevForm" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin-bottom:12px;">
+            <input type="text" id="gorevBaslikInput" placeholder="Görev adı (ör. Fatura kontrolü, Evrak)" required />
+            <label style="display:flex; flex-direction:column; gap:2px; font-size:12px; font-weight:600;">Başlangıç Tarihi
+              <input type="date" id="gorevBaslangicInput" required />
+            </label>
+            <label style="display:flex; flex-direction:column; gap:2px; font-size:12px; font-weight:600;">Bitiş Tarihi
+              <input type="date" id="gorevBitisInput" required />
+            </label>
+            <label style="display:flex; flex-direction:column; gap:2px; font-size:12px; font-weight:600;">Tekrar Zamanı
+              <select id="gorevTekrarTipInput">
+                <option value="daily">Her Gün (Belirtilen Saatte)</option>
+                <option value="minutes">Her X Dakikada Bir (Başlangıç Saatinden İtibaren)</option>
+                <option value="hours">Her X Saatte Bir (Başlangıç Saatinden İtibaren)</option>
+              </select>
+            </label>
+            <label style="display:flex; flex-direction:column; gap:2px; font-size:12px; font-weight:600;">Tekrar Aralığı (dk/saat)
+              <input type="number" id="gorevAralikInput" min="1" max="1440" value="30" placeholder="Örn. 30" />
+            </label>
+            <label style="display:flex; flex-direction:column; gap:2px; font-size:12px; font-weight:600;">Kontrol Saati
+              <input type="time" id="gorevSaatInput" value="09:00" required />
+            </label>
+            <button type="submit" class="primary" style="align-self:end;">Görevi Kaydet</button>
+          </form>
+
+          <div class="sheet-frame" style="min-height:auto;">
+            <table class="excel-table">
+              <thead>
+                <tr>
+                  <th>Görev</th>
+                  <th>Tarih Aralığı</th>
+                  <th>Tekrar / Saat</th>
+                  <th>Son Durum</th>
+                  <th>Geçmiş Kayıtlar</th>
+                  <th>İşlem</th>
+                </tr>
+              </thead>
+              <tbody id="gorevlerListeBody"></tbody>
             </table>
           </div>
         </div>
