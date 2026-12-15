@@ -679,6 +679,15 @@ table.excel-table tr.note-done-row .cell-input {
   cursor: pointer;
 }
 
+.drive-btn:disabled,
+.drive-btn.connected {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #166534;
+  opacity: 0.9;
+  cursor: not-allowed;
+}
+
 .main-grid {
   display: grid;
   grid-template-columns: 1.35fr 1fr;
@@ -1113,4 +1122,82 @@ table.excel-table tbody tr.unpaid-expense-row .paid-box {
   background: #f1f5f9;
   font-weight: 700;
   border-top: 2px solid #cbd5e1;
+}
+
+
+/* Uygulama Giriş Şifresi Ekranı */
+.app-lock-overlay {
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 999999;
+}
+
+.app-lock-card {
+  background: #ffffff;
+  color: #0f172a;
+  width: min(380px, 100%);
+  border-radius: 14px;
+  padding: 28px 24px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+  text-align: center;
+}
+
+.app-lock-icon {
+  font-size: 36px;
+  margin-bottom: 8px;
+}
+
+.app-lock-title {
+  margin: 0 0 6px;
+  font-size: 20px;
+  font-weight: 700;
+  color: #1e3a8a;
+}
+
+.app-lock-subtitle {
+  margin: 0 0 18px;
+  font-size: 13px;
+  color: #475569;
+}
+
+.app-lock-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.app-lock-input {
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 15px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.app-lock-input:focus {
+  border-color: #1d4ed8;
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.15);
+}
+
+.app-lock-error {
+  min-height: 18px;
+  font-size: 12.5px;
+  color: #dc2626;
+  font-weight: 600;
+}
+
+.app-lock-btn {
+  width: 100%;
+  padding: 10px 14px;
+  font-size: 15px;
+  font-weight: 600;
+  border-radius: 8px;
+  cursor: pointer;
 }

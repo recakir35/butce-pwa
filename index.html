@@ -13,7 +13,55 @@
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
-  <div class="container">
+  <!-- Uygulama Giriş Şifresi Ekranı -->
+  <div id="appLockOverlay" class="app-lock-overlay" role="dialog" aria-modal="true" aria-labelledby="appLockTitle">
+    <div class="app-lock-card">
+      <div class="app-lock-icon" aria-hidden="true">🔒</div>
+      <h2 id="appLockTitle" class="app-lock-title">Bütçe &amp; Not Takip</h2>
+      <p id="appLockSubtitle" class="app-lock-subtitle">Devam etmek için giriş şifrenizi girin.</p>
+      <form id="appLockForm" class="app-lock-form" autocomplete="off">
+        <input
+          type="password"
+          id="appLockInput"
+          class="app-lock-input"
+          placeholder="Şifre"
+          required
+          autofocus
+        />
+        <input
+          type="password"
+          id="appLockConfirmInput"
+          class="app-lock-input"
+          placeholder="Şifre (Tekrar)"
+          style="display:none;"
+        />
+        <div id="appLockError" class="app-lock-error" role="alert"></div>
+        <button type="submit" id="btnAppLockSubmit" class="primary app-lock-btn">Tamam</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Şifre Değiştirme Modalı -->
+  <div id="changePasswordModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.55); align-items:center; justify-content:center; z-index:100000;">
+    <div style="background:#fff; color:#0f172a; width:min(400px,92vw); border-radius:10px; padding:18px 20px; box-shadow:0 16px 40px rgba(0,0,0,0.28);">
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:8px; margin-bottom:14px;">
+        <h3 style="margin:0; font-size:16px;">Giriş Şifresini Değiştir</h3>
+        <button type="button" id="btnCloseChangePwdModal" class="close-btn">Kapat</button>
+      </div>
+      <form id="changePasswordForm" style="display:flex; flex-direction:column; gap:10px;">
+        <label style="display:flex; flex-direction:column; gap:4px; font-weight:600; font-size:13px;">Mevcut Şifre <input type="password" id="oldPwdInput" required /></label>
+        <label style="display:flex; flex-direction:column; gap:4px; font-weight:600; font-size:13px;">Yeni Şifre <input type="password" id="newPwdInput" required /></label>
+        <label style="display:flex; flex-direction:column; gap:4px; font-weight:600; font-size:13px;">Yeni Şifre (Tekrar) <input type="password" id="newPwdConfirmInput" required /></label>
+        <div id="changePwdError" style="color:#dc2626; font-size:12px; min-height:16px;"></div>
+        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
+          <button type="button" id="btnCancelChangePwd" class="secondary-btn">İptal</button>
+          <button type="submit" class="primary">Kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="container" id="mainAppContainer" style="display:none;">
     <div class="top-actions" role="tablist" aria-label="Yönetim Menüsü">
       <button type="button" class="top-btn" data-panel="panel-hesap">Hesap Kalemi</button>
       <button type="button" class="top-btn" data-panel="panel-kartlar">Kredi Kartları</button>
@@ -22,6 +70,7 @@
       <button type="button" id="btnOpenReports" class="top-btn">Raporlama</button>
       <button type="button" id="btnInstallApp" class="top-btn" style="display: none;">Uygulamayı Kur</button>
       <button type="button" id="btnEnableNotify" class="top-btn">Bildirim İzni</button>
+      <button type="button" id="btnChangePassword" class="top-btn">Şifre Değiştir</button>
     </div>
 
     <section id="reportsView" class="reports-view" aria-label="Raporlama Ekranı">

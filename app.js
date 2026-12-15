@@ -1958,6 +1958,21 @@ function initPwaFeatures() {
   }
 }
 
+function updateDriveConnectButtonUI(isConnected) {
+  if (!btnDriveConnect) return;
+  if (isConnected) {
+    btnDriveConnect.textContent = "Drive Bağlı";
+    btnDriveConnect.disabled = true;
+    btnDriveConnect.classList.add("connected");
+    btnDriveConnect.setAttribute("aria-disabled", "true");
+  } else {
+    btnDriveConnect.textContent = "Drive Bağlan";
+    btnDriveConnect.disabled = false;
+    btnDriveConnect.classList.remove("connected");
+    btnDriveConnect.removeAttribute("aria-disabled");
+  }
+}
+
 function saveDriveSessionToStorage(token, expiresInSec = 3600) {
   const expiresAt = Date.now() + Math.max(60, Number(expiresInSec) || 3600) * 1000;
   accessToken = token;
@@ -1980,6 +1995,7 @@ function restoreDriveSessionFromStorage() {
       accessToken = parsed.token;
       accessTokenExpiresAt = Number(parsed.expiresAt);
       if (driveStatus) driveStatus.textContent = "Drive: Bağlandı";
+      updateDriveConnectButtonUI(true);
       return true;
     }
     return Boolean(parsed?.connected);
@@ -1992,6 +2008,7 @@ function connectGoogleDrive(forceConsent = false, silentPrompt = false) {
   return new Promise((resolve, reject) => {
     if (!forceConsent && accessToken && Date.now() < accessTokenExpiresAt - 10000) {
       if (driveStatus) driveStatus.textContent = "Drive: Bağlandı";
+      updateDriveConnectButtonUI(true);
       resolve(accessToken);
       return;
     }
@@ -2007,6 +2024,7 @@ function connectGoogleDrive(forceConsent = false, silentPrompt = false) {
       scope: SCOPE,
       callback: (response) => {
         if (response.error) {
+          updateDriveConnectButtonUI(false);
           if (!silentPrompt && driveStatus) {
             driveStatus.textContent = `Drive: Hata (${response.error})`;
           }
@@ -2015,6 +2033,7 @@ function connectGoogleDrive(forceConsent = false, silentPrompt = false) {
         }
         saveDriveSessionToStorage(response.access_token, response.expires_in);
         if (driveStatus) driveStatus.textContent = "Drive: Bağlandı";
+      updateDriveConnectButtonUI(true);
         resolve(accessToken);
       }
     });
@@ -2037,6 +2056,7 @@ async function driveFetch(url, options = {}) {
   if (res.status === 401) {
     accessToken = null;
     accessTokenExpiresAt = 0;
+    updateDriveConnectButtonUI(false);
     const freshToken = await connectGoogleDrive(false, false);
     const retryRes = await fetch(url, {
       ...options,
@@ -3030,3 +3050,217 @@ initReportsModule({
 renderDraftSubList();
 renderMasterList();
 renderPeriodTables();
+
+// ==========================================
+// UYGULAMA GİRİŞ ŞİFRESİ VE OTO-DRIVE AÇILIŞI
+// ==========================================
+const STORAGE_APP_PASSWORD_HASH_KEY = "butce_app_password_hash_v1";
+const DEFAULT_INITIAL_PASSWORD = "1234"; // İlk giriş varsayılan şifresi (ilk girişten sonra değiştirilebilir)
+
+async function hashPasswordSha256(plain) {
+  const text = String(plain ?? "");
+  if (window.crypto?.subtle) {
+    const data = new TextEncoder().encode(text);
+    const digest = await window.crypto.subtle.digest("SHA-256", data);
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+  }
+  return "plain:" + text;
+}
+
+async function getStoredPasswordHash() {
+  let saved = null;
+  try { saved = localStorage.getItem(STORAGE_APP_PASSWORD_HASH_KEY); } catch {}
+  if (!saved) {
+    saved = await hashPasswordSha256(DEFAULT_INITIAL_PASSWORD);
+    try { localStorage.setItem(STORAGE_APP_PASSWORD_HASH_KEY, saved); } catch {}
+  }
+  return saved;
+}
+
+function waitForGoogleAuthScript(timeoutMs = 5000) {
+  return new Promise((resolve) => {
+    if (window.google?.accounts?.oauth2) {
+      resolve(true);
+      return;
+    }
+    const start = Date.now();
+    const timer = setInterval(() => {
+      if (window.google?.accounts?.oauth2) {
+        clearInterval(timer);
+        resolve(true);
+      } else if (Date.now() - start >= timeoutMs) {
+        clearInterval(timer);
+        resolve(false);
+      }
+    }, 100);
+  });
+}
+
+async function autoConnectDriveAndSyncOnUnlock() {
+  if (driveStatus) driveStatus.textContent = "Drive: Otomatik bağlanıyor...";
+  const gsiReady = await waitForGoogleAuthScript(5000);
+  if (!gsiReady) {
+    if (driveStatus) driveStatus.textContent = "Drive: Auth servisi yüklenemedi";
+    return;
+  }
+
+  try {
+    // 1. Geçerli token varsa veya sessizce yenilenebiliyorsa popup açmadan bağlan
+    const hadSession = restoreDriveSessionFromStorage();
+    if (accessToken && Date.now() < accessTokenExpiresAt - 10000) {
+      if (driveStatus) driveStatus.textContent = "Drive: Bağlandı, veriler eşitleniyor...";
+      await loadRemoteStateIfExists();
+      await syncAllToDrive();
+      return;
+    }
+    if (hadSession) {
+      try {
+        await connectGoogleDrive(false, true);
+        await loadRemoteStateIfExists();
+        await syncAllToDrive();
+        return;
+      } catch {
+        // Sessiz yenileme başarısızsa aşağıda standart istemi dene
+      }
+    }
+    // 2. Doğrudan Google Drive bağlantısını başlat (Tamam butonunun tıklama olayı içinden tetiklendiği için popup engellenmez)
+    await connectGoogleDrive(false, false);
+    await loadRemoteStateIfExists();
+    await syncAllToDrive();
+  } catch (err) {
+    updateDriveConnectButtonUI(false);
+    if (driveStatus) {
+      driveStatus.textContent = `Drive: Bağlantı tamamlanamadı (${err?.message || "İptal"})`;
+    }
+  }
+}
+
+function initAppLockScreen() {
+  const overlay = document.getElementById("appLockOverlay");
+  const mainContainer = document.getElementById("mainAppContainer");
+  const form = document.getElementById("appLockForm");
+  const input = document.getElementById("appLockInput");
+  const errorBox = document.getElementById("appLockError");
+  const submitBtn = document.getElementById("btnAppLockSubmit");
+
+  const btnChangePassword = document.getElementById("btnChangePassword");
+  const changePwdModal = document.getElementById("changePasswordModal");
+  const changePwdForm = document.getElementById("changePasswordForm");
+  const oldPwdInput = document.getElementById("oldPwdInput");
+  const newPwdInput = document.getElementById("newPwdInput");
+  const newPwdConfirmInput = document.getElementById("newPwdConfirmInput");
+  const changePwdError = document.getElementById("changePwdError");
+  const btnCloseChangePwdModal = document.getElementById("btnCloseChangePwdModal");
+  const btnCancelChangePwd = document.getElementById("btnCancelChangePwd");
+
+  if (!overlay || !form || !input) {
+    if (mainContainer) mainContainer.style.display = "";
+    return;
+  }
+
+  // İlk açılışta varsayılan şifre hash'ini hazırla
+  getStoredPasswordHash().catch(() => {});
+
+  setTimeout(() => {
+    try { input.focus(); } catch {}
+  }, 50);
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (errorBox) errorBox.textContent = "";
+    const entered = input.value;
+    if (!entered) {
+      if (errorBox) errorBox.textContent = "Lütfen şifreyi girin.";
+      input.focus();
+      return;
+    }
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Kontrol ediliyor...";
+    }
+
+    try {
+      const storedHash = await getStoredPasswordHash();
+      const enteredHash = await hashPasswordSha256(entered);
+
+      if (enteredHash !== storedHash) {
+        if (errorBox) errorBox.textContent = "Hatalı şifre! Tekrar deneyin.";
+        input.value = "";
+        input.focus();
+        return;
+      }
+
+      // Şifre doğru: kullanıcı tıklama bağlamını kaybetmeden önce Drive bağlantısını hemen başlat!
+      if (submitBtn) submitBtn.textContent = "Drive bağlanıyor...";
+      const drivePromise = autoConnectDriveAndSyncOnUnlock();
+
+      // Uygulamayı aç ve kilit ekranını kaldır
+      overlay.style.display = "none";
+      if (mainContainer) mainContainer.style.display = "";
+      input.value = "";
+
+      await drivePromise;
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Tamam";
+      }
+    }
+  });
+
+  // Şifre Değiştirme Modalı işlemleri
+  const openChangeModal = () => {
+    if (!changePwdModal) return;
+    if (changePwdError) changePwdError.textContent = "";
+    if (changePwdForm) changePwdForm.reset();
+    changePwdModal.style.display = "flex";
+    setTimeout(() => { try { oldPwdInput?.focus(); } catch {} }, 50);
+  };
+  const closeChangeModal = () => {
+    if (changePwdModal) changePwdModal.style.display = "none";
+  };
+
+  if (btnChangePassword) btnChangePassword.addEventListener("click", openChangeModal);
+  if (btnCloseChangePwdModal) btnCloseChangePwdModal.addEventListener("click", closeChangeModal);
+  if (btnCancelChangePwd) btnCancelChangePwd.addEventListener("click", closeChangeModal);
+
+  if (changePwdForm) {
+    changePwdForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (changePwdError) changePwdError.textContent = "";
+      const oldVal = oldPwdInput?.value || "";
+      const newVal = newPwdInput?.value || "";
+      const confirmVal = newPwdConfirmInput?.value || "";
+
+      const storedHash = await getStoredPasswordHash();
+      const oldHash = await hashPasswordSha256(oldVal);
+
+      if (oldHash !== storedHash) {
+        if (changePwdError) changePwdError.textContent = "Mevcut şifre hatalı.";
+        oldPwdInput?.focus();
+        return;
+      }
+      if (newVal.length < 4) {
+        if (changePwdError) changePwdError.textContent = "Yeni şifre en az 4 karakter olmalıdır.";
+        newPwdInput?.focus();
+        return;
+      }
+      if (newVal !== confirmVal) {
+        if (changePwdError) changePwdError.textContent = "Yeni şifreler eşleşmiyor.";
+        newPwdConfirmInput?.focus();
+        return;
+      }
+
+      const newHash = await hashPasswordSha256(newVal);
+      try { localStorage.setItem(STORAGE_APP_PASSWORD_HASH_KEY, newHash); } catch {}
+      closeChangeModal();
+      alert("Giriş şifreniz başarıyla güncellendi.");
+    });
+  }
+}
+
+initAppLockScreen();
+
