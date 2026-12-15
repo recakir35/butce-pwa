@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+</head>
+<body>
+<script>
+(function () {
+  "use strict";
+  var TRUSTED_ORIGIN = "https://recakir35.github.io";
+  var CHANNEL = "butce-drive-bridge-v1";
+  var busy = false;
+
+  function reply(request, result, error) {
+    window.parent.postMessage({
+      channel: CHANNEL,
+      requestId: request.requestId,
+      nonce: request.nonce,
+      result: result || null,
+      error: error || null
+    }, TRUSTED_ORIGIN);
+  }
+
+  window.addEventListener("message", function (event) {
+    if (event.source !== window.parent || event.origin !== TRUSTED_ORIGIN) return;
+    var request = event.data;
+    if (!request || request.channel !== CHANNEL ||
+        typeof request.requestId !== "string" ||
+        typeof request.nonce !== "string") return;
+    if (busy) {
+      reply(request, null, "Senkronizasyon köprüsü meşgul. Biraz sonra tekrar deneyin.");
+      return;
+    }
+
+    busy = true;
+    var runner = google.script.run
+      .withSuccessHandler(function (result) {
+        busy = false;
+        reply(request, result, null);
+      })
+      .withFailureHandler(function (err) {
+        busy = false;
+        reply(request, null, String(err && err.message || err || "Sunucu hatası"));
+      });
+
+    if (request.action === "get") {
+      runner.butceGetState();
+    } else if (request.action === "save") {
+      runner.butceSaveState(request.payload, request.expectedRevision);
+    } else {
+      busy = false;
+      reply(request, null, "Desteklenmeyen işlem.");
+    }
+  });
+
+  window.parent.postMessage({ channel: CHANNEL, ready: true }, TRUSTED_ORIGIN);
+})();
+</script>
+</body>
+</html>
